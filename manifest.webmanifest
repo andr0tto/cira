@@ -1,0 +1,26 @@
+{
+  "name": "Çıra — çalışma ve hedef takibi",
+  "short_name": "Çıra",
+  "description": "Çevrimdışı çalışma, soru ve hedef takibi. Veriler yalnızca cihazında.",
+  "lang": "tr",
+  "dir": "ltr",
+  "id": "./",
+  "start_url": "./#/bugun",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#14100d",
+  "theme_color": "#14100d",
+  "categories": ["education", "productivity"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "shortcuts": [
+    { "name": "Odak başlat", "short_name": "Odak", "url": "./#/odak" },
+    { "name": "Zor an", "short_name": "Zor an", "url": "./#/zor" },
+    { "name": "Not al", "short_name": "Not", "url": "./#/defter?yeni=not" }
+  ]
+}
