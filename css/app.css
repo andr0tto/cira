@@ -884,6 +884,49 @@ h1, h2, h3, .top-title, .brand-text, .side-brand { font-family: var(--font-head)
 .theme-card[data-theme="kagit"] b { font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; }
 .theme-card[data-theme="murekkep"] b { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
 
+/* ---------- gün planı ---------- */
+.dayplan-card { display: flex; flex-direction: column; gap: 8px; }
+.dp-mini { display: flex; flex-direction: column; gap: 6px; }
+.dp-row { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 10px; background: var(--surface2); border-left: 3px solid var(--bc, var(--accent)); font-size: .92rem; }
+.dp-row.now { background: var(--accent-soft); }
+.dp-time { font-variant-numeric: tabular-nums; color: var(--muted); font-size: .85rem; }
+.day-view { display: flex; flex-direction: column; gap: 14px; }
+.day-strip { display: flex; align-items: center; gap: 4px; }
+.ds-day { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0 5px; border-radius: 12px; color: var(--muted); }
+.ds-day b { font-size: 1.05rem; color: var(--text); font-variant-numeric: tabular-nums; }
+.ds-wd { font-size: .72rem; }
+.ds-day i { width: 5px; height: 5px; border-radius: 50%; }
+.ds-day i.has { background: var(--accent); }
+.ds-day.today b { color: var(--accent); }
+.ds-day.on { background: var(--surface2); box-shadow: inset 0 0 0 1px var(--line2); }
+.day-title { font-family: var(--font-head, inherit); font-size: 1.4rem; margin: 0; }
+.day-foot { align-items: center; }
+.tl { position: relative; --tl-left: 54px; border-top: 1px solid var(--line); }
+.tl-hour { position: absolute; left: 0; right: 0; border-bottom: 1px solid var(--line); text-align: left; cursor: copy; }
+.tl-hour:hover, .tl-hour:focus-visible { background: var(--surface); }
+.tl-label { position: absolute; top: 4px; left: 2px; font-size: .75rem; color: var(--faint); font-variant-numeric: tabular-nums; }
+.tl-done, .legend-done { position: absolute; left: 46px; width: 4px; border-radius: 2px; background: var(--ok); opacity: .8; }
+.legend-done { position: static; display: inline-block; height: 10px; vertical-align: -1px; }
+.tl-block { position: absolute; display: flex; gap: 8px; align-items: flex-start; padding: 6px 8px; border-radius: 10px; overflow: hidden; cursor: pointer;
+  background: color-mix(in srgb, var(--bc) 22%, var(--surface)); border-left: 3px solid var(--bc); box-shadow: 0 1px 2px rgba(0, 0, 0, .15); }
+.tl-block.short { align-items: center; padding-top: 2px; padding-bottom: 2px; }
+.tl-block.done { opacity: .55; }
+.tl-block.done .tl-text b { text-decoration: line-through; }
+.tl-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.tl-text b { font-size: .9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tl-text span { font-size: .75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.tl-block.short .tl-text { flex-direction: row; gap: 8px; align-items: baseline; }
+.tl-check { flex: none; width: 20px; height: 20px; border-radius: 6px; border: 1.5px solid var(--bc); display: grid; place-items: center; color: var(--accent-ink); }
+.tl-block.done .tl-check { background: var(--bc); }
+.tl-check svg { width: 14px; height: 14px; }
+.tl-now { position: absolute; left: calc(var(--tl-left) - 6px); right: 0; height: 2px; background: var(--bad); pointer-events: none; }
+.tl-now::before { content: ''; position: absolute; left: -4px; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--bad); }
+
+/* iOS ana ekran uygulaması (black-translucent): durum çubuğu yazısı hep beyaz.
+   Açık temalarda yalnızca çentik/durum çubuğu yüksekliği kadar koyu bir şerit; diğer yerlerde --sat 0'dır. */
+[data-theme="kagit"] .top, [data-theme="kar"] .top { background-image: linear-gradient(to bottom, rgba(24, 24, 22, .9) 0, rgba(24, 24, 22, .9) var(--sat), transparent var(--sat)); }
+[data-theme="kagit"] .onb, [data-theme="kar"] .onb, [data-theme="kagit"] .lock-screen, [data-theme="kar"] .lock-screen { border-top: var(--sat) solid rgba(24, 24, 22, .9); }
+
 /* ---------- hareketi azalt ---------- */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
