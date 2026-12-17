@@ -1,7 +1,7 @@
 // Çıra — service worker: uygulamayı cihaza kaydeder, internetsiz açılmasını sağlar.
 // Hiçbir veri buradan geçmez; yalnızca uygulamanın kendi dosyaları önbelleğe alınır.
 // Yeni sürüm yayımlarken VERSION'ı değiştir (tools/check.mjs bu listeyi denetler).
-const VERSION = 'cira-1.1.0';
+const VERSION = 'cira-1.3.0';
 const FILES = [
   './',
   './index.html',
@@ -20,8 +20,10 @@ const FILES = [
   './js/noise.js',
   './js/content.js',
   './js/themes.js',
+  './js/platform.js',
   './js/views/common.js',
   './js/views/add.js',
+  './js/views/day.js',
   './js/views/exams.js',
   './js/views/today.js',
   './js/views/plan.js',
