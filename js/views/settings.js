@@ -7,6 +7,7 @@ import { go, rerender, lockApp, applyTheme, updateHearth, VERSION } from '../nav
 import * as Sync from '../sync.js';
 import { THEMES, resolveTheme } from '../themes.js';
 import { TODAY_PARTS, showPart } from './today.js';
+import { isNativeApp, nativeVersion, isIOS, isStandalone, canPromptInstall, promptInstall } from '../platform.js';
 
 const setProfile = fields => S.setSingle('profile', { ...S.single('profile'), ...fields });
 
@@ -35,6 +36,14 @@ export function renderSettings(ctx) {
       field('Haftalık odak hedefi', stepper(Math.round(prof.weeklyTarget / 60), { min: 1, max: 80, step: 1, suffix: 'saat' }, v => { setProfile({ weeklyTarget: v * 60 }); updateHearth(); }),
         'Bugün ve Gidişat\'taki haftalık çubuk bu hedefe göre dolar. Tutturabileceğin bir sayıyla başlayıp sonra artırmak daha kolay.'),
       field('Haftalık soru hedefi', stepper(prof.weeklyQ || 0, { min: 0, max: 5000, step: 50, format: v => (v ? v + ' soru' : 'Yok') }, v => setProfile({ weeklyQ: v })), 'İsteğe bağlı. Girersen Bugün\'de ikinci bir çubuk görünür.'),
+      field('Yanlış götürme', h('div', { class: 'stack-s' },
+        chips([[0, 'Yok'], [3, '3 yanlış = 1 doğru'], [4, '4 yanlış = 1 doğru']], prof.netDiv, v => setProfile({ netDiv: v })),
+        D.areas().some(a => a.kind === 'ders') ? h('button', { class: 'btn small ghost', onclick: () => {
+          const p = D.profile().netDiv, list = D.areas(true).filter(a => a.kind === 'ders' && num(a.netDiv) !== p);
+          for (const a of list) S.patch('areas', a.id, { netDiv: p });
+          toast(list.length ? `${list.length} derse uygulandı` : 'Bütün dersler zaten böyle', 'ok');
+        } }, 'Var olan bütün derslere uygula') : null),
+        'Yeni derslerde bu kullanılır; her dersi ayrıca kendi ayarından değiştirebilirsin. Netler ve deneme sonuçları buna göre hesaplanır. (YKS\'de 4, LGS\'de 3.)'),
       toggle(prof.medTrack, v => { setProfile({ medTrack: v }); medRow.hidden = !v; }, 'İlaç takibi (check-in\'de)'),
       medRow),
     h('section', { class: 'card stack' }, sectionTitle('Bu cihaz'),
@@ -44,6 +53,7 @@ export function renderSettings(ctx) {
     h('section', { class: 'card stack' }, sectionTitle('Bugün ekranı'),
       h('p', { class: 'fine' }, 'Kapattığın bölümler Bugün\'de görünmez; veriler silinmez.'),
       TODAY_PARTS.map(([k, label]) => toggle(showPart(k), v => S.setLocal({ todayHide: { ...(S.local.todayHide || {}), [k]: !v } }), label))),
+    installSection(),
     lockSection(),
     h('section', { class: 'card stack' }, sectionTitle('Veriler'),
       h('p', { class: 'small muted' }, `Bu cihazda ${S.count()} kayıt var. Hepsi yalnızca bu cihazda duruyor.`),
@@ -56,6 +66,25 @@ export function renderSettings(ctx) {
       h('p', { class: 'small muted' }, 'Bilgi bölümündeki yazılar araştırmalara dayanır ve her birinde kanıtın ne kadar güçlü olduğu yazar. Bu uygulama bir tedavi ya da tıbbi tavsiye değildir.'),
       h('p', { class: 'fine' }, 'Açık kaynak bileşenler: qrcode-generator (Kazuhiko Arase, MIT), jsQR (Cosmo Wolfe, Apache-2.0).'),
       h('button', { class: 'btn ghost small', onclick: () => { S.setLocal({ onboarded: false }); location.reload(); } }, 'Tanıtımı yeniden göster')));
+}
+
+// Ana ekrana uygulama olarak kurma (Android APK içinde bilgi gösterir)
+function installSection() {
+  if (isNativeApp) {
+    const v = nativeVersion();
+    return h('section', { class: 'card stack' }, sectionTitle('Uygulama'),
+      h('p', { class: 'small muted' }, `Android uygulaması${v ? ' · sürüm ' + v : ''}. Uygulamanın dosyaları telefonda; internet gerekmez.`),
+      h('p', { class: 'fine' }, 'Yeni sürümü kurarken eskisini silme, üzerine kur: veriler yalnızca uygulama silinince gider.'));
+  }
+  if (isStandalone()) return null;
+  const body = isIOS()
+    ? [h('p', { class: 'small' }, 'Safari\'de alttaki Paylaş düğmesine (kare ve yukarı ok) dokun, sonra "Ana Ekrana Ekle"yi seç. Ana ekrandaki simgeden açınca adres çubuğu olmadan, tam ekran ve internetsiz çalışır.'),
+      h('p', { class: 'fine' }, 'iOS, Safari\'deki verileri ana ekran uygulamasından ayrı tutar. Burada veri girdiysen önce yedek al (Eşitle › Yedek), sonra ana ekran uygulamasında geri yükle.')]
+    : canPromptInstall()
+      ? [h('p', { class: 'small' }, 'Ana ekrana uygulama olarak eklenir; adres çubuğu olmadan, tam ekran ve internetsiz açılır. Veriler aynı kalır.'),
+        h('button', { class: 'btn primary', onclick: async () => { if (await promptInstall()) toast('Kuruluyor', 'ok'); rerender(); } }, icon('down'), 'Uygulamayı yükle')]
+      : [h('p', { class: 'small' }, 'Tarayıcı menüsünden "Uygulamayı yükle" ya da "Ana ekrana ekle"yi seç. Ana ekrandan açınca tam ekran ve internetsiz çalışır.')];
+  return h('section', { class: 'card stack' }, sectionTitle('Uygulama olarak kur'), ...body);
 }
 
 function themeSection() {

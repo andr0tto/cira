@@ -3,6 +3,7 @@
 import * as S from '../store.js';
 import * as D from '../data.js';
 import * as N from '../noise.js';
+import { isNativeApp, nativeKeepAwake } from '../platform.js';
 import { h, icon, clear, dkey, fmtClock, fmtMin, num, str, vibrate } from '../util.js';
 import { sheet, field, chips, rating, stepper, toggle, toast, ring, sectionTitle, input } from '../ui.js';
 import { areaTopicPicker, addTaskQuestions, mistakeSheet } from './common.js';
@@ -25,6 +26,7 @@ const elapsedMs = f => num(f.acc) + (f.paused ? 0 : Date.now() - num(f.start));
 const qTotal = f => num(f.qc && f.qc.c) + num(f.qc && f.qc.w) + num(f.qc && f.qc.e);
 
 async function keepAwake(on) {
+  if (isNativeApp) { nativeKeepAwake(on); return; }
   try {
     if (on && 'wakeLock' in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); }
     if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }

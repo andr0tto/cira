@@ -31,8 +31,15 @@ function areasList() {
   const list = D.areas();
   const archived = D.areas(true).filter(a => a.archived);
   if (!list.length) return h('div', null, empty('plan', 'Henüz alan yok', 'Ders, proje, kişisel gelişim: üzerinde çalıştığın her şey bir alan. Konular, sorular ve görevler alanların içinde durur.', h('button', { class: 'btn primary', onclick: () => areaSheet() }, icon('plus'), 'Alan ekle')));
-  const byKind = {};
-  for (const a of list) (byKind[a.kind] = byKind[a.kind] || []).push(a);
+  const byKind = {}, sections = [];
+  for (const a of list) {
+    const g = D.cleanGroup(a.group);
+    const key = g ? 'g:' + g.toLocaleLowerCase('tr') : a.kind;
+    if (!byKind[key]) byKind[key] = [];
+    byKind[key].push(a);
+  }
+  for (const [k, info] of Object.entries(D.AREA_KINDS)) if (byKind[k]) sections.push([k, info.label]);
+  for (const g of D.areaGroups()) { const k = 'g:' + g.label.toLocaleLowerCase('tr'); if (byKind[k]) sections.push([k, g.label]); }
   const weak = D.weakTopics().length, low = D.lowAccTopics().length, todos = D.openTopicTodos().length;
   const gapsCard = S.all('topics').length ? h('a', { href: '#/eksikler', class: 'card gaps-card' },
     h('div', { class: 'rv-ic' }, icon('target')),
@@ -40,8 +47,8 @@ function areasList() {
       h('div', { class: 'muted small' }, weak || low || todos ? [weak ? `${weak} eksik konu` : null, low ? `${low} düşük isabet` : null, todos ? `${todos} yapılacak` : null].filter(Boolean).join(' · ') : 'Eksik işaretli konu yok')),
     icon('right')) : null;
   return h('div', null, gapsCard,
-    Object.entries(D.AREA_KINDS).filter(([k]) => byKind[k]).map(([k, info]) => h('section', null,
-      sectionTitle(info.label),
+    sections.map(([k, label]) => h('section', null,
+      sectionTitle(label),
       h('div', { class: 'area-grid' }, byKind[k].map(a => {
         const topics = D.topicsOf(a.id);
         const done = topics.filter(t => t.status === 'tamam').length;
@@ -64,7 +71,7 @@ function tasksList() {
   const pinToday = t => h('button', { class: 'chip small', onclick: e => { e.stopPropagation(); S.patch('tasks', t.id, { due: dkey() }); burstFrom(e.currentTarget); rerender(); } }, 'Bugüne al');
   return h('div', null,
     h('button', { class: 'btn primary wide', onclick: () => taskSheet(null, { due: null }) }, icon('plus'), 'Görev ekle'),
-    !today.length && !up.length && !loose.length ? empty('check', 'Liste boş', 'Bir görev ekle ya da Claude köprüsünden plan al.') : null,
+    !today.length && !up.length && !loose.length ? empty('check', 'Liste boş', 'Bir görev ekle ya da Menü › Özet ve yapay zekâ ekranından plan al.') : null,
     group('Bugün', today),
     group('Yaklaşan', up),
     loose.length ? h('section', null, sectionTitle('Tarihsiz'), h('div', { class: 'list' }, loose.map(t => { const r = taskRow(t); r.querySelector('.task-main').append(pinToday(t)); return r; }))) : null,
@@ -215,7 +222,7 @@ export function renderArea(ctx) {
   }
   const head = h('div', { class: 'card area-head', style: { '--ac': D.safeColor(a.color) } },
     h('div', { class: 'row-between' },
-      h('span', { class: 'pill' }, D.AREA_KINDS[a.kind]?.label || ''),
+      h('span', { class: 'pill' }, D.kindLabel(a)),
       h('button', { class: 'icon-btn', 'aria-label': 'Alanı düzenle', onclick: () => areaSheet(a) }, icon('edit'))),
     isProje ? h('div', { class: 'stack-s' },
       chips(Object.entries(D.PROJECT_STATUS), a.pstatus || 'aktif', v => S.patch('areas', a.id, { pstatus: v })),
@@ -257,7 +264,7 @@ const topicFilter = {}; // alan başına seçili süzgeç (oturum boyunca)
 function topicsTab(a) {
   const topics = D.topicsOf(a.id);
   const label = a.kind === 'ders' ? 'Konu' : 'Başlık';
-  if (!topics.length) return empty('plan', label + ' yok', a.kind === 'ders' ? 'Konuları tek tek ya da toplu ekle. Uzun listeler için Claude\'a "bu dersin konu listesini Çıra paketi olarak hazırla" diyebilirsin.' : 'Projenin parçalarını, bölümlerini ya da aşamalarını başlık olarak ekleyebilirsin.', h('button', { class: 'btn primary', onclick: () => bulkTopicsSheet(a.id) }, icon('plus'), label + ' ekle'));
+  if (!topics.length) return empty('plan', label + ' yok', a.kind === 'ders' ? 'Konuları tek tek ya da toplu ekle. Uzun listeler için bir yapay zekâya "bu dersin konu listesini Çıra paketi olarak hazırla" diyebilirsin.' : 'Projenin parçalarını, bölümlerini ya da aşamalarını başlık olarak ekleyebilirsin.', h('button', { class: 'btn primary', onclick: () => bulkTopicsSheet(a.id) }, icon('plus'), label + ' ekle'));
   const cnt = k => (k === 'hepsi' ? topics.length : k === 'eksik' ? topics.filter(t => t.weak).length : topics.filter(t => t.status === k).length);
   const opts = [['hepsi', 'Tümü'], ['eksik', 'Eksik'], ...Object.entries(D.TOPIC_STATUS).map(([k, v]) => [k, v.short])].filter(([k]) => k === 'hepsi' || cnt(k)).map(([k, l]) => [k, `${l} ${cnt(k)}`]);
   let f = topicFilter[a.id] && cnt(topicFilter[a.id]) ? topicFilter[a.id] : 'hepsi';

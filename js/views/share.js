@@ -1,4 +1,4 @@
-// Çıra — Eşitle ve paylaş + Claude köprüsü
+// Çıra — Eşitle ve paylaş + özet / yapay zekâ
 import * as S from '../store.js';
 import * as D from '../data.js';
 import * as Sync from '../sync.js';
@@ -6,6 +6,7 @@ import * as Pack from '../pack.js';
 import { qrSvg, startScanner } from '../qr.js';
 import { sealWithPass } from '../crypto.js';
 import { h, icon, clear, ago, fmtDay, dkey, str, rich } from '../util.js';
+import { isNativeApp, nativeShareText } from '../platform.js';
 import { sheet, toast, toggle, textarea, input, field, multiChips, sectionTitle, confirmBox, promptPass, copyText, shareOrDownload, pickFile, burstFrom } from '../ui.js';
 import { go, rerender } from '../nav.js';
 
@@ -55,7 +56,7 @@ export function renderShare(ctx) {
       h('div', { class: 'card-head' }, icon('share'), h('h3', null, 'Başkasıyla paylaş')),
       h('p', { class: 'small muted' }, 'Ders/konu listelerini, hedef şablonlarını ve görevleri bir arkadaşına paket olarak gönder. Paket yalnızca yapıyı içerir: çalışma süren, soruların, notların ve check-in\'lerin içinde olmaz.'),
       h('button', { class: 'btn', onclick: packBuilder }, icon('plus'), 'Paylaşım paketi oluştur')),
-    h('a', { href: '#/claude', class: 'card opt' }, icon('spark'), h('div', null, h('b', null, 'Claude köprüsü'), h('span', { class: 'muted small' }, 'Claude planını düzenlesin: özet ver, paket al'))),
+    h('a', { href: '#/ozet', class: 'card opt' }, icon('spark'), h('div', null, h('b', null, 'Özet ve yapay zekâ'), h('span', { class: 'muted small' }, 'Özetini bir yapay zekâya ver, hazırladığı planı geri al'))),
     peers.length ? h('section', null, sectionTitle('Bilinen cihazlar'),
       h('div', { class: 'list' }, peers.map(([id, p]) => h('div', { class: 'row-item' }, icon('link'), h('div', { class: 'grow' }, h('b', null, p.name), h('div', { class: 'fine' }, 'Son eşitleme: ' + ago(p.last))),
         h('button', { class: 'icon-btn', 'aria-label': 'Listeden çıkar', onclick: () => { const pp = { ...S.local.peers }; delete pp[id]; S.setLocal({ peers: pp }); rerender(); } }, icon('x'))))),
@@ -131,6 +132,7 @@ function drawStatus(box, st) {
 }
 
 async function shareCode(code) {
+  if (isNativeApp && nativeShareText(code)) return;
   try { if (navigator.share) { await navigator.share({ text: code }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
   copyText(code);
 }
@@ -215,7 +217,7 @@ export function previewSheet(pack) {
   const ops = Pack.previewPack(pack);
   if (!ops.length) { toast('Pakette eklenecek bir şey yok', 'bad'); return; }
   const chosen = new Set(ops.map((o, i) => (o.exists ? -1 : i)).filter(i => i >= 0));
-  const TYPE = { area: 'Alan', topic: 'Konu', task: 'Görev', goal: 'Hedef', note: 'Not', pusula: 'Pusula' };
+  const TYPE = { block: 'Plan',  area: 'Alan', topic: 'Konu', task: 'Görev', goal: 'Hedef', note: 'Not', pusula: 'Pusula' };
   const list = h('div', { class: 'preview-list' }, ops.map((o, i) => {
     const cb = h('input', { type: 'checkbox', checked: chosen.has(i), disabled: o.exists, onchange: () => { cb.checked ? chosen.add(i) : chosen.delete(i); count.textContent = chosen.size; } });
     return h('label', { class: 'preview-row' + (o.exists ? ' exists' : '') }, cb, h('span', { class: 'badge' }, TYPE[o.type] || o.type), h('span', { class: 'grow' }, o.label), h('span', { class: 'fine' }, o.note));
@@ -286,28 +288,28 @@ function securityExplainer() {
       h('li', null, rich('**Sınırlar:** Cihazının kendisi ele geçirilirse veriler okunabilir; buna karşı Ayarlar\'daki **uygulama kilidi** veriyi cihazda da şifreler. Şifresiz yedek dosyası, eline geçen herkes tarafından okunabilir.'))));
 }
 
-// ================================================================ CLAUDE KÖPRÜSÜ
+// ================================================================ ÖZET VE YAPAY ZEKÂ
 export function renderClaude(ctx) {
   const opts = { topics: true, study: true, questions: true, goals: true, tasks: true, checkins: false, notes: false };
   const req = textarea({ rows: 3, maxLength: 2000, placeholder: 'Örn: "Önümüzdeki 2 haftalık TYT matematik planı yap, eksik konularıma ağırlık ver." ya da "Fizik dersine AYT konularını ekle."' });
-  const reply = textarea({ rows: 5, placeholder: 'Claude\'un yanıtını buraya yapıştır (tamamını yapıştırabilirsin; paket otomatik bulunur).', spellcheck: false });
+  const reply = textarea({ rows: 5, placeholder: 'Yapay zekânın yanıtını buraya yapıştır (tamamını yapıştırabilirsin; paket otomatik bulunur).', spellcheck: false });
   const preview = h('pre', { class: 'json-preview' });
   const drawPreview = () => { preview.textContent = JSON.stringify(Pack.claudeSummary(opts), null, 1).slice(0, 20000); };
   drawPreview();
   const opt = (k, label) => toggle(opts[k], v => { opts[k] = v; drawPreview(); }, label);
 
   return h('div', { class: 'claude' },
-    h('div', { class: 'card soft' }, h('p', { class: 'small' }, rich('Çıra bir sunucuya bağlı olmadığı için Claude uygulamana doğrudan erişemez. Köprü kopyala-yapıştır ile çalışır: **1)** özeti kopyala, **2)** Claude\'a isteğinle birlikte yapıştır, **3)** Claude bir paket hazırlar, **4)** paketi buraya yapıştır, önizle ve onayla. Sen onaylamadan hiçbir şey değişmez.'))),
+    h('div', { class: 'card soft' }, h('p', { class: 'small' }, rich('Durumunun bir özetini kopyalayıp Claude, ChatGPT ya da Gemini gibi bir yapay zekâya verebilirsin. **1)** özeti kopyala, **2)** isteğinle birlikte yapıştır, **3)** yapay zekâ bir paket hazırlar, **4)** yanıtı buraya yapıştır, önizle ve onayla. Sen onaylamadan hiçbir şey değişmez. Özeti yalnızca okumak için de kullanabilirsin.'))),
     h('section', { class: 'stack' }, sectionTitle('1. Özete neler girsin?'),
       h('div', { class: 'toggles' }, opt('topics', 'Konular ve durumları'), opt('study', 'Çalışma süreleri'), opt('questions', 'Soru istatistikleri ve hata nedenleri'), opt('goals', 'Hedefler'), opt('tasks', 'Açık görevler'), opt('checkins', 'Uyku / enerji / ruh hali (14 gün)'), opt('notes', 'Notlar (son 30)')),
       h('details', null, h('summary', { class: 'fine' }, 'Gönderilecek içeriği gör'), preview),
-      field('2. Claude\'dan ne istiyorsun?', req),
+      field('2. Ne istiyorsun?', req),
       h('div', { class: 'btn-row' },
-        h('button', { class: 'btn primary', onclick: () => copyText(Pack.CLAUDE_PROMPT + (str(req.value, 2000).trim() || 'Durumuma bakıp gelecek hafta için bir plan öner.') + '\n\n```json\n' + JSON.stringify(Pack.claudeSummary(opts)) + '\n```', 'Kopyalandı. Şimdi Claude\'a yapıştır.') }, icon('copy'), 'İstek + özeti kopyala'),
+        h('button', { class: 'btn primary', onclick: () => copyText(Pack.CLAUDE_PROMPT + (str(req.value, 2000).trim() || 'Durumuma bakıp gelecek hafta için bir plan öner.') + '\n\n```json\n' + JSON.stringify(Pack.claudeSummary(opts)) + '\n```', 'Kopyalandı. Şimdi yapay zekâya yapıştır.') }, icon('copy'), 'İstek + özeti kopyala'),
         h('button', { class: 'btn', onclick: () => shareOrDownload(`cira-ozet-${dkey()}.json`, JSON.stringify(Pack.claudeSummary(opts), null, 1)) }, icon('share'), 'Dosya olarak')),
-      h('p', { class: 'fine' }, 'Bu özet, sen yapıştırınca Claude\'a gider. Paylaşmak istemediğin şeyleri yukarıdan kapat.')),
-    h('section', { class: 'stack' }, sectionTitle('3. Claude\'un paketini uygula'),
+      h('p', { class: 'fine' }, 'Özet, sen yapıştırdığın yapay zekâ hizmetine gider. Paylaşmak istemediğin şeyleri yukarıdan kapat.')),
+    h('section', { class: 'stack' }, sectionTitle('3. Gelen paketi uygula'),
       reply,
       h('button', { class: 'btn primary', onclick: () => { if (!reply.value.trim()) { toast('Önce yanıtı yapıştır'); return; } importFlow(Pack.extractJson(reply.value)); } }, icon('check'), 'Önizle')),
-    h('div', { class: 'card soft' }, h('p', { class: 'small' }, rich('**Claude Code ile:** Uygulamanın klasöründe Claude Code açıksa Claude doğrudan `paketler/` klasörüne paket dosyası yazabilir. Dosyayı "Eşitle › Dosyadan içe aktar" ile açman yeterli.'))));
+    h('div', { class: 'card soft' }, h('p', { class: 'small' }, rich('**Claude Code kullanıyorsan:** uygulamanın klasöründe Claude Code açıksa `paketler/` klasörüne paket dosyası yazabilir. Dosyayı "Eşitle › Dosyadan içe aktar" ile açman yeterli.'))));
 }

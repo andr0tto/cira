@@ -6,11 +6,26 @@ import { fire, bar, sectionTitle } from '../ui.js';
 import { articleOfDay, LEVELS } from '../content.js';
 import { taskRow, taskSheet, checkinSheet } from './common.js';
 import { addSheet } from './add.js';
-import { go } from '../nav.js';
+import { dayPlanCard } from './day.js';
+import { go, rerender } from '../nav.js';
+import { isIOS, isStandalone, canPromptInstall, promptInstall } from '../platform.js';
+
+// Tarayıcıda açıksa bir kez "uygulama olarak kur" önerisi (kapatılabilir)
+function installCard() {
+  if (S.local.installHintOff || isStandalone() || !(isIOS() || canPromptInstall())) return null;
+  return h('div', { class: 'card soft stack-s' },
+    h('div', { class: 'row-between' }, h('b', null, 'Uygulama olarak kur'),
+      h('button', { class: 'icon-btn', 'aria-label': 'Kapat', onclick: () => { S.setLocal({ installHintOff: true }); rerender(); } }, icon('x'))),
+    h('p', { class: 'small muted' }, isIOS() ? 'Paylaş düğmesi › "Ana Ekrana Ekle". Ana ekrandan açınca tam ekran ve internetsiz çalışır.' : 'Ana ekrana eklenir; tam ekran ve internetsiz açılır.'),
+    canPromptInstall()
+      ? h('button', { class: 'btn small primary', onclick: async () => { await promptInstall(); rerender(); } }, icon('down'), 'Yükle')
+      : h('a', { href: '#/ayarlar', class: 'more-link' }, 'Ayrıntı →'));
+}
 
 // Bugün ekranında hangi bölümler görünsün (Ayarlar › Bugün ekranı)
 export const TODAY_PARTS = [
   ['why', 'Pusula\'daki nedenim'],
+  ['dayplan', 'Gün planı'],
   ['checkin', 'Günlük check-in'],
   ['reviews', 'Tekrar zamanı gelenler'],
   ['projects', 'Devam eden projeler'],
@@ -133,7 +148,7 @@ export function renderToday() {
 
   const firstRun = !D.areas().length ? h('div', { class: 'card soft' }, h('b', null, 'Başlamak için bir alan ekle'), h('p', { class: 'muted' }, 'Ders, proje ya da kişisel gelişim; her biri ayrı bir alan.'), h('button', { class: 'btn small primary', onclick: () => go('#/plan') }, 'Plan\'a git')) : null;
 
-  return h('div', { class: 'today' }, hero, backup, weekCard(), checkin, firstRun, reviews, tasksSec, quick,
+  return h('div', { class: 'today' }, hero, backup, installCard(), weekCard(), showPart('dayplan') ? dayPlanCard() : null, checkin, firstRun, reviews, tasksSec, quick,
     showPart('projects') ? projectsCard() : null,
     showPart('done') ? doneToday() : null,
     article);

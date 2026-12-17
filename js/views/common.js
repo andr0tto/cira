@@ -301,9 +301,29 @@ export function topicSheet(t) {
 
 // ---------- alan ----------
 export function areaSheet(a = null) {
-  const cur = a || { name: '', kind: 'ders', color: D.COLORS[D.areas(true).length % D.COLORS.length], netDiv: 4 };
+  const cur = a || { name: '', kind: 'ders', color: D.COLORS[D.areas(true).length % D.COLORS.length], netDiv: D.profile().netDiv };
   const name = input({ value: cur.name, placeholder: 'ör. TYT Matematik, Gitar, Mobil uygulama', maxLength: 60, autofocus: !a });
-  let kind = cur.kind, color = D.safeColor(cur.color), netDiv = num(cur.netDiv);
+  let kind = cur.kind, color = D.safeColor(cur.color), netDiv = a && a.kind === 'ders' ? num(cur.netDiv) : num(cur.netDiv, D.profile().netDiv) || D.profile().netDiv;
+  let group = D.cleanGroup(cur.group);
+  // Tür seçimi: hazır türler + kendi eklediğin türler + "Yeni tür"
+  const groups = D.areaGroups();
+  const newName = input({ placeholder: 'Türün adı: ör. Okul, Dil, Spor', maxLength: 40 });
+  let newTrack = true;
+  const newRow = h('div', { class: 'stack-s new-kind' }, newName,
+    toggle(true, v => { newTrack = v; kind = v ? 'ders' : 'diger'; drawNet(); }, 'Soru ve net takibi olsun'));
+  newRow.hidden = true;
+  const kindVal = () => (group ? 'g:' + group.toLocaleLowerCase('tr') : kind);
+  const kindChips = chips([
+    ...Object.entries(D.AREA_KINDS).map(([k, v]) => [k, v.label]),
+    ...groups.map(g => ['g:' + g.label.toLocaleLowerCase('tr'), g.label]),
+    ['__new', '+ Yeni tür'],
+  ], kindVal(), v => {
+    newRow.hidden = v !== '__new';
+    if (v === '__new') { group = ''; kind = newTrack ? 'ders' : 'diger'; setTimeout(() => newName.focus(), 50); }
+    else if (String(v).startsWith('g:')) { const g = groups.find(x => 'g:' + x.label.toLocaleLowerCase('tr') === v); group = g.label; kind = g.kind; }
+    else { group = ''; kind = v; }
+    drawNet();
+  });
   const sw = h('div', { class: 'swatches' });
   const drawSw = () => { clear(sw); D.COLORS.forEach(c => sw.append(h('button', { type: 'button', class: 'swatch' + (c === color ? ' on' : ''), style: { background: c }, 'aria-label': 'Renk ' + c, onclick: () => { color = c; drawSw(); } }))); };
   drawSw();
@@ -317,7 +337,7 @@ export function areaSheet(a = null) {
     title: a ? 'Alanı düzenle' : 'Yeni alan',
     body: h('div', { class: 'stack' },
       field('Ad', name),
-      field('Tür', chips(Object.entries(D.AREA_KINDS).map(([k, v]) => [k, v.label]), kind, v => { kind = v; drawNet(); })),
+      field('Tür', h('div', { class: 'stack-s' }, kindChips, newRow)),
       field('Renk', sw),
       netRow),
     actions: [
@@ -326,8 +346,10 @@ export function areaSheet(a = null) {
         label: 'Kaydet', kind: 'primary', run: () => {
           const v = str(name.value, 60).trim();
           if (!v) { name.focus(); return false; }
-          if (a) S.patch('areas', a.id, { name: v, kind, color, netDiv: kind === 'ders' ? netDiv : 0 });
-          else { const n = D.addArea({ name: v, kind, color, netDiv: kind === 'ders' ? netDiv : 0 }); go('#/alan/' + n.id); return; }
+          if (!newRow.hidden) { group = D.cleanGroup(newName.value); if (!group) { newName.focus(); toast('Yeni türe bir ad ver'); return false; } }
+          const fields = { name: v, kind, color, netDiv: kind === 'ders' ? netDiv : 0, group };
+          if (a) S.patch('areas', a.id, fields);
+          else { const n = D.addArea(fields); go('#/alan/' + n.id); return; }
           rerender();
         },
       }],
@@ -339,7 +361,7 @@ export function bulkTopicsSheet(areaId) {
   const ta = textarea({ rows: 8, placeholder: 'Her satıra bir konu yaz:\nSayılar\nBölme-bölünebilme\nRasyonel sayılar', autofocus: true });
   sheet({
     title: 'Konu ekle',
-    body: h('div', { class: 'stack' }, ta, h('p', { class: 'fine' }, 'Uzun konu listelerini Claude\'a hazırlatıp Claude köprüsünden tek seferde de ekleyebilirsin.')),
+    body: h('div', { class: 'stack' }, ta, h('p', { class: 'fine' }, 'Uzun konu listelerini bir yapay zekâya hazırlatıp Menü › Özet ve yapay zekâ ekranından tek seferde de ekleyebilirsin.')),
     actions: [{ label: 'Vazgeç', kind: 'ghost' }, {
       label: 'Ekle', kind: 'primary', run: () => {
         const existing = new Set(D.topicsOf(areaId).map(t => String(t.name).toLocaleLowerCase('tr')));
