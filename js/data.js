@@ -34,8 +34,18 @@ export const EXAM_TYPES = ['TYT', 'AYT', 'YDT', 'LGS', 'KPSS', 'Okul', 'Diğer']
 // ---------- profil ----------
 export function profile() {
   const p = S.single('profile');
-  return { name: p.name || '', weeklyTarget: num(p.weeklyTarget, 600) || 600, weeklyQ: Math.max(0, num(p.weeklyQ, 0)), medTrack: !!p.medTrack, medName: p.medName || '' };
+  return { name: p.name || '', weeklyTarget: num(p.weeklyTarget, 600) || 600, weeklyQ: Math.max(0, num(p.weeklyQ, 0)), medTrack: !!p.medTrack, medName: p.medName || '', netDiv: [0, 3, 4].includes(num(p.netDiv, 4)) ? num(p.netDiv, 4) : 4 };
 }
+
+// Kullanıcının kendi eklediği alan türleri: ayrı bir liste tutulmaz, alanların "group" adından çıkarılır.
+// Böylece eşitlemede çakışma olmaz; türü kullanan alan kalmayınca tür de kaybolur.
+export const cleanGroup = g => (typeof g === 'string' ? g.replace(/\s+/g, ' ').trim().slice(0, 40) : '');
+export function areaGroups() {
+  const seen = new Map();
+  for (const a of areas(true)) { const g = cleanGroup(a.group); if (g && !seen.has(g.toLocaleLowerCase('tr'))) seen.set(g.toLocaleLowerCase('tr'), { label: g, kind: a.kind }); }
+  return [...seen.values()];
+}
+export const kindLabel = a => cleanGroup(a.group) || (AREA_KINDS[a.kind] || AREA_KINDS.diger).label;
 
 // ---------- alanlar ----------
 export const areas = (withArchived = false) => S.all('areas').filter(a => withArchived || !a.archived).sort((a, b) => num(a.order) - num(b.order) || String(a.name).localeCompare(String(b.name), 'tr'));
@@ -231,5 +241,5 @@ export function addArea(fields) {
   const existing = areaByName(fields.name);
   if (existing && !existing.archived) return existing;
   const order = areas(true).length;
-  return S.put('areas', { name: fields.name, kind: fields.kind || 'ders', color: safeColor(fields.color), netDiv: num(fields.netDiv, 0), order, archived: false });
+  return S.put('areas', { name: fields.name, kind: fields.kind || 'ders', color: safeColor(fields.color), netDiv: num(fields.netDiv, 0), order, archived: false, ...(cleanGroup(fields.group) ? { group: cleanGroup(fields.group) } : {}) });
 }

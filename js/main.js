@@ -5,6 +5,7 @@ import { h, icon, clear, $ } from './util.js';
 import { toast, closeAllSheets, fire } from './ui.js';
 import { register } from './nav.js';
 import { resolveTheme, setAmbient } from './themes.js';
+import { isNativeApp, nativeBars } from './platform.js';
 import * as D from './data.js';
 
 import { renderToday } from './views/today.js';
@@ -15,6 +16,7 @@ import { renderLibrary, renderArticle } from './views/library.js';
 import { renderCompass, renderHard } from './views/compass.js';
 import { renderStats, renderWeekly } from './views/stats.js';
 import { renderShare, renderClaude } from './views/share.js';
+import { renderDay } from './views/day.js';
 import { renderSettings, renderOnboarding, renderLock } from './views/settings.js';
 
 import { VERSION } from './nav.js';
@@ -32,6 +34,7 @@ const ROUTES = {
   plan: { tab: 'plan', title: 'Plan', render: renderPlan },
   alan: { tab: 'plan', title: null, back: '#/plan', render: renderArea },
   hedef: { tab: 'plan', title: 'Hedef', back: '#/plan/hedefler', render: renderGoal },
+  gun: { tab: 'bugun', title: 'Gün planı', back: '#/bugun', render: renderDay },
   tekrar: { tab: 'plan', title: 'Tekrar ve hatalar', back: '#/bugun', render: renderReviews },
   eksikler: { tab: 'plan', title: 'Eksikler', back: '#/plan', render: renderGaps },
   odak: { tab: 'odak', title: 'Odak', render: renderFocus },
@@ -44,7 +47,8 @@ const ROUTES = {
   gidisat: { tab: null, title: 'Gidişat', back: '#/bugun', render: renderStats },
   haftalik: { tab: null, title: 'Haftalık bakış', back: '#/gidisat', render: renderWeekly },
   esitle: { tab: null, title: 'Eşitle ve paylaş', back: '#/bugun', render: renderShare },
-  claude: { tab: null, title: 'Claude köprüsü', back: '#/esitle', render: renderClaude },
+  ozet: { tab: null, title: 'Özet ve yapay zekâ', back: '#/bugun', render: renderClaude },
+  claude: { tab: null, title: 'Özet ve yapay zekâ', back: '#/bugun', render: renderClaude },
   ayarlar: { tab: null, title: 'Ayarlar', back: '#/bugun', render: renderSettings },
 };
 
@@ -92,6 +96,7 @@ function applyTheme() {
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.content = t.color;
   setAmbient(t, S.local.ambient !== false);
+  if (isNativeApp) nativeBars(t.color, !t.dark);
 }
 export { applyTheme };
 
@@ -151,12 +156,13 @@ function openMenu() {
     sheet({
       title: 'Menü',
       body: h('div', { class: 'menu' },
+        item('#/gun', 'calendar', 'Gün planı', 'Günü saat saat planla'),
         item('#/pusula', 'compass', 'Pusula', 'Nedenin, kendine mektubun, kuralların'),
         item('#/gidisat', 'chart', 'Gidişat', 'Haftalar, sorular, kişisel örüntüler'),
         item('#/haftalik', 'calendar', 'Haftalık bakış', '10 dakikalık değerlendirme'),
         item('#/tekrar', 'repeat', 'Tekrar ve hatalar', 'Aralıklı tekrar listesi'),
         item('#/esitle', 'link', 'Eşitle ve paylaş', 'Mac ile canlı eşitleme, yedek, paket'),
-        item('#/claude', 'spark', 'Claude köprüsü', 'Planını Claude\'a hazırlat'),
+        item('#/ozet', 'spark', 'Özet ve yapay zekâ', 'Durumunu özetle, bir yapay zekâya plan hazırlat'),
         item('#/ayarlar', 'gear', 'Ayarlar', 'Kilit, tema, ilaç takibi'),
       ),
     });
@@ -196,15 +202,35 @@ export const refresh = softRefresh;
 
 // ---------- kilit ----------
 let hiddenAt = 0;
-document.addEventListener('visibilitychange', async () => {
-  if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); return; }
+async function onHidden() {
+  hiddenAt = Date.now();
+  try { await S.flush(); } catch { /* sonra yazılır */ }
+}
+async function onVisible() {
   if (S.local && S.local.lock && S.isUnlocked() && hiddenAt && Date.now() - hiddenAt > (S.local.autoLockMin || 5) * 60000) {
     Sync.end('Uygulama kilitlendi.');
     await S.lockNow();
     closeAllSheets();
     showLock();
   }
-});
+}
+document.addEventListener('visibilitychange', () => (document.visibilityState === 'hidden' ? onHidden() : onVisible()));
+
+// Android uygulaması: arka plana geçme/dönme ve donanım geri tuşu
+if (isNativeApp) {
+  window.__ciraPause = onHidden;
+  window.__ciraResume = onVisible;
+  // true: geri tuşu uygulama içinde karşılandı; false: uygulamadan çık
+  window.__ciraBack = () => {
+    if (document.querySelector('.sheet-back')) { closeAllSheets(); return true; }
+    if (!headEl || !S.isUnlocked()) return false;
+    const { name } = parseHash();
+    const route = ROUTES[name] || ROUTES.bugun;
+    if (route.back) { goBack(route.back); return true; }
+    if (name !== 'bugun') { goTo('#/bugun', true); return true; }
+    return false;
+  };
+}
 export async function lockApp() { Sync.end('Uygulama kilitlendi.'); await S.lockNow(); closeAllSheets(); showLock(); }
 
 function showLock() {
@@ -228,6 +254,7 @@ async function boot() {
 
   addEventListener('hashchange', onHashChange);
   S.on(ev => { if (ev.origin !== 'local') softRefresh(); });
+  document.addEventListener('cira-installable', () => { if (/^(bugun|ayarlar)$/.test(parseHash().name)) softRefresh(); });
   Sync.onStatus(st2 => {
     if (!headEl || !S.isUnlocked()) return;
     if (st2.phase === 'connected' || st2.phase === 'idle') { const r = ROUTES[parseHash().name] || ROUTES.bugun; header(r, [], r.title === null ? titleEl.textContent : r.title); }
@@ -238,7 +265,8 @@ async function boot() {
 }
 
 function registerSW() {
-  if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
+  // Android uygulamasında dosyalar zaten uygulamanın içinde; service worker gerekmez
+  if (!('serviceWorker' in navigator) || location.protocol === 'file:' || isNativeApp) return;
   // Geliştirirken (localhost) önbellek kafa karıştırmasın: ?sw=1 ile açıkça istenmedikçe kaydetme
   if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && !/[?&]sw=1/.test(location.search)) {
     navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister())).catch(() => {});

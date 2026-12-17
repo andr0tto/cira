@@ -1,4 +1,5 @@
 // Çıra — ortak arayüz parçaları
+import { isNativeApp, nativeSave, nativeCopy } from './platform.js';
 import { h, s, icon, clear, vibrate, prefersReducedMotion, num } from './util.js';
 
 // ---------- bildirim baloncuğu ----------
@@ -218,10 +219,16 @@ export function burstFrom(el) {
 
 // Kopyala / paylaş
 export async function copyText(text, okMsg = 'Kopyalandı') {
+  if (isNativeApp && nativeCopy(text)) { toast(okMsg, 'ok'); return true; }
   try { await navigator.clipboard.writeText(text); toast(okMsg, 'ok'); return true; }
   catch { toast('Kopyalanamadı — metni elle seç', 'bad'); return false; }
 }
 export async function shareOrDownload(filename, text, mime = 'application/json') {
+  if (isNativeApp) {
+    const r = await nativeSave(filename, mime, text);
+    if (r === 'error') toast('Dosya kaydedilemedi', 'bad');
+    return r === 'downloaded' ? 'downloaded' : 'aborted';
+  }
   const file = new File([text], filename, { type: mime });
   try {
     if (navigator.canShare && navigator.canShare({ files: [file] })) {

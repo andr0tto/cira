@@ -41,7 +41,7 @@ function cleanArea(a) {
   const name = T(a.ad ?? a.name, 60);
   if (!name) return null;
   const kind = D.AREA_KINDS[a.tur ?? a.kind] ? (a.tur ?? a.kind) : 'ders';
-  return { name, kind, color: D.safeColor(a.renk ?? a.color), netDiv: Math.max(0, Math.min(10, num(a.yanlisOrani ?? a.netDiv, kind === 'ders' ? 4 : 0))) };
+  return { name, kind, group: D.cleanGroup(a.grup ?? a.group), color: D.safeColor(a.renk ?? a.color), netDiv: Math.max(0, Math.min(10, num(a.yanlisOrani ?? a.netDiv, kind === 'ders' ? D.profile().netDiv : 0))) };
 }
 const STATUS_IN = { baslanmadi: 'yeni', yeni: 'yeni', calisiliyor: 'calisiliyor', tekrar: 'tekrar', tamam: 'tamam', oturdu: 'tamam' };
 
@@ -56,7 +56,7 @@ export function previewPack(pack) {
     if (!c) continue;
     const ex = D.areaByName(c.name);
     areaNames.set(norm(c.name), true);
-    ops.push({ type: 'area', data: c, exists: !!ex, label: c.name, note: ex ? 'zaten var — atlanacak' : D.AREA_KINDS[c.kind].label });
+    ops.push({ type: 'area', data: c, exists: !!ex, label: c.name, note: ex ? 'zaten var — atlanacak' : (c.group || D.AREA_KINDS[c.kind].label) });
   }
   const areaOk = name => { const n = norm(name); return areaNames.has(n) || !!D.areaByName(name); };
 
@@ -95,6 +95,15 @@ export function previewPack(pack) {
         unit: T(g.birim, 20), target: Math.max(0, num(g.hedefDeger, 0)), deadline: tryKey(g.bitis), alan: T(g.alan, 60),
       },
     });
+  }
+  for (const b of arr(ic.gunPlani, 300)) {
+    const day = tryKey(b && b.tarih), m = /^(\d{1,2}):(\d{2})$/.exec(T(b && b.baslangic, 5));
+    const title = T(b && b.baslik, 80);
+    if (!day || !m || +m[1] > 23 || +m[2] > 59 || !title) continue;
+    const start = +m[1] * 60 + +m[2], min = Math.max(5, Math.min(24 * 60 - start, Math.round(num(b.sure, 60))));
+    const alan = T(b.alan, 60);
+    const ex = S.all('blocks').some(x => x.day === day && num(x.start) === start && norm(x.title) === norm(title));
+    ops.push({ type: 'block', data: { day, start, min, title, alan: alan && areaOk(alan) ? alan : '' }, exists: ex, label: `${day} ${T(b.baslangic, 5)} · ${title}`, note: ex ? 'zaten var — atlanacak' : 'gün planı · ' + min + ' dk' });
   }
   for (const n of arr(ic.notlar, 200)) {
     const text = T(n && (n.metin ?? n.text), 20000);
@@ -141,6 +150,11 @@ export function applyPack(ops) {
     S.put('goals', { title: d.title, kind: d.kind, why: d.why, woop: d.woop, ifs: d.ifs, steps: d.steps.map(t => ({ id: uid(6), text: t, done: false })), unit: d.unit, target: d.target, current: 0, deadline: d.deadline, areaId: d.alan ? areaId(d.alan) : null, done: false, logs: [] });
     n++;
   }
+  for (const op of ops.filter(o => o.type === 'block' && !o.exists)) {
+    const d = op.data;
+    S.put('blocks', { day: d.day, start: d.start, min: d.min, title: d.title, areaId: d.alan ? areaId(d.alan) || '' : '', taskId: '', done: false });
+    n++;
+  }
   for (const op of ops.filter(o => o.type === 'note')) { S.put('notes', { ...op.data, day: dkey(), pinned: false }); n++; }
   const pu = ops.find(o => o.type === 'pusula');
   if (pu) {
@@ -183,6 +197,7 @@ export function claudeSummary({ topics = true, study = true, questions = true, g
   out.profil = { haftalikOdakHedefiDk: p.weeklyTarget, haftalikSoruHedefi: p.weeklyQ || null };
   out.alanlar = D.areas().map(a => {
     const o = { ad: a.name, tur: a.kind, yanlisOrani: num(a.netDiv) };
+    if (D.cleanGroup(a.group)) o.grup = D.cleanGroup(a.group);
     if (topics) o.konular = D.topicsOf(a.id).map(t => {
       const k = { ad: t.name, durum: t.status, guven: num(t.conf), sonrakiTekrar: t.next || null };
       if (t.weak) k.eksik = true;
@@ -221,8 +236,8 @@ export function claudeSummary({ topics = true, study = true, questions = true, g
 
 export const CLAUDE_PROMPT = `Çıra uygulamamın özeti aşağıda (JSON). Buna bakarak benim için bir "Çıra paketi" hazırla.
 Kurallar: Yanıtın sonunda tek bir JSON kod bloğu olsun; biçim:
-{"cira":"paket","v":1,"ad":"...","aciklama":"...","icerik":{"alanlar":[{"ad":"","tur":"ders|proje|gelisim|saglik|diger","yanlisOrani":4}],"konular":[{"alan":"","ad":"","durum":"baslanmadi|calisiliyor|tekrar|tamam","eksik":false,"yapilacaklar":[""]}],"gorevler":[{"baslik":"","alan":"","konu":"","sure":30,"soruHedefi":0,"ilkAdim":"2 dakikalık ilk adım","tarih":"YYYY-AA-GG","bugun":false}],"hedefler":[{"baslik":"","tur":"ders|proje|gelisim|saglik|diger","neden":"","woop":{"dilek":"","sonuc":"","engel":"","plan":""},"egerIse":["Eğer ..., o zaman ..."],"adimlar":[""],"birim":"","hedefDeger":0,"bitis":"YYYY-AA-GG","alan":""}],"notlar":[{"baslik":"","metin":""}]}}
-Mevcut alan ve konuları tekrar ekleme; yalnızca eksik olanları ve yeni görevleri ekle. Var olan bir konuyu aynı adla yazarsan yalnızca "eksik" işareti ve yeni "yapilacaklar" eklenir. Soru çözme görevlerinde "soruHedefi" ver. Görevleri küçük ve gerçekçi tut. Abartılı motivasyon cümleleri yazma.
+{"cira":"paket","v":1,"ad":"...","aciklama":"...","icerik":{"alanlar":[{"ad":"","tur":"ders|proje|gelisim|saglik|diger","grup":"(isteğe bağlı kendi tür adı)","yanlisOrani":4}],"konular":[{"alan":"","ad":"","durum":"baslanmadi|calisiliyor|tekrar|tamam","eksik":false,"yapilacaklar":[""]}],"gorevler":[{"baslik":"","alan":"","konu":"","sure":30,"soruHedefi":0,"ilkAdim":"2 dakikalık ilk adım","tarih":"YYYY-AA-GG","bugun":false}],"hedefler":[{"baslik":"","tur":"ders|proje|gelisim|saglik|diger","neden":"","woop":{"dilek":"","sonuc":"","engel":"","plan":""},"egerIse":["Eğer ..., o zaman ..."],"adimlar":[""],"birim":"","hedefDeger":0,"bitis":"YYYY-AA-GG","alan":""}],"gunPlani":[{"tarih":"YYYY-AA-GG","baslangic":"SS:DD","sure":60,"baslik":"","alan":""}],"notlar":[{"baslik":"","metin":""}]}}
+Mevcut alan ve konuları tekrar ekleme; yalnızca eksik olanları ve yeni görevleri ekle. Var olan bir konuyu aynı adla yazarsan yalnızca "eksik" işareti ve yeni "yapilacaklar" eklenir. Soru çözme görevlerinde "soruHedefi" ver. Günü saat saat planlamamı istersem "gunPlani" kullan; molaları da blok olarak koy. Görevleri küçük ve gerçekçi tut. Abartılı motivasyon cümleleri yazma.
 
 Benim isteğim: `;
 

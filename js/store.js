@@ -5,7 +5,7 @@
 import * as C from './crypto.js';
 import { uid } from './util.js';
 
-export const COLLS = ['areas', 'topics', 'tasks', 'goals', 'sessions', 'qlogs', 'mistakes', 'notes', 'checkins', 'singles', 'exams'];
+export const COLLS = ['areas', 'topics', 'tasks', 'goals', 'sessions', 'qlogs', 'mistakes', 'notes', 'checkins', 'singles', 'exams', 'blocks'];
 const DB = 'cira', OS = 'kv';
 const STATE_AAD = C.te.encode('cira-kasa-v1');
 const LOCK_AAD = C.te.encode('cira-kilit-dogrulama-v1');

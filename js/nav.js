@@ -1,5 +1,5 @@
 // Çıra — ekranlar ile kabuk arasındaki köprü (döngüsel içe aktarmayı önler)
-export const VERSION = '1.1.0';
+export const VERSION = '1.3.0';
 const handlers = { render: () => {}, refresh: () => {}, lock: () => {}, theme: () => {}, go: () => {}, back: () => {}, replaceHash: () => {}, hearth: () => {} };
 export function register(h) { Object.assign(handlers, h); }
 // go(to): yeni sayfa (geçmişe eklenir). go(to, { replace: true }): sekme değişimi gibi, geçmişe eklenmez.
